@@ -61,7 +61,7 @@ while True:
 
         if(curr_time - last_shot) > COOLDOWN_TIME:
             cv2.putText(img, "READY", (50,50), cv2.FONT_HERSHEY_SIMPLEX, 1, (0,255,0), 2)
-        else
+        else:
             cv2.putText(img, "RELOADING", (50,50), cv2.FONT_HERSHEY_SIMPLEX, 1, (0,0,255), 2)
 
         cv2.imshow("Vision Engine (Sender)", img)
