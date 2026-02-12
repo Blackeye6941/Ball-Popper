@@ -1,18 +1,32 @@
 import mediapipe as mp
 import cv2
 import time
+import math
 
 # 1. Define the callback function (already referenced in your options)
 def print_result(result: mp.tasks.vision.HandLandmarkerResult, output_image: mp.Image, timestamp_ms: int):
-    # Check if any hands were detected
     if result.hand_world_landmarks:
-        # Loop through each detected hand (usually just 1)
-        for hand_landmarks in result.hand_world_landmarks:
-            # Index 8 is the INDEX_FINGER_TIP
-            landmark_8 = hand_landmarks[8]
-            
-            print(f"Index Finger Tip World Coordinates (meters):")
-            print(f"X: {landmark_8.x:.4f}, Y: {landmark_8.y:.4f}, Z: {landmark_8.z:.4f}")
+        for hand_world_landmarks in result.hand_world_landmarks:
+            # 1. Get coordinates for Thumb Tip (4) and Index Tip (8)
+            thumb_tip = hand_world_landmarks[4]
+            index_tip = hand_world_landmarks[8]
+
+            # 2. Calculate Euclidean Distance: sqrt((x2-x1)^2 + (y2-y1)^2 + (z2-z1)^2)
+            distance = math.sqrt(
+                (index_tip.x - thumb_tip.x)**2 +
+                (index_tip.y - thumb_tip.y)**2 +
+                (index_tip.z - thumb_tip.z)**2
+            )
+
+            # 3. Threshold (approx. 0.02 to 0.04 meters / 2-4 cm)
+            # Adjust this value based on your hand size/sensitivity
+            threshold = 0.07 
+
+            if distance < threshold:
+                print(f"TOUCH DETECTED! Distance: {distance:.4f}m")
+            else:
+                print(f"No touch. Distance: {distance:.4f}m")
+
 
 # 2. Setup Options
 BaseOptions = mp.tasks.BaseOptions
