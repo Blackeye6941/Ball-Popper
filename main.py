@@ -1,42 +1,51 @@
+import mediapipe as mp
 import cv2
-import socket
-import numpy as np
 import time
-from cvzone.HandTrackingModule import HandDetector
 
-#CONFIG
+# 1. Define the callback function (already referenced in your options)
+def print_result(result: mp.tasks.vision.HandLandmarkerResult, output_image: mp.Image, timestamp_ms: int):
+    # Check if any hands were detected
+    if result.hand_world_landmarks:
+        # Loop through each detected hand (usually just 1)
+        for hand_landmarks in result.hand_world_landmarks:
+            # Index 8 is the INDEX_FINGER_TIP
+            landmark_8 = hand_landmarks[8]
+            
+            print(f"Index Finger Tip World Coordinates (meters):")
+            print(f"X: {landmark_8.x:.4f}, Y: {landmark_8.y:.4f}, Z: {landmark_8.z:.4f}")
 
-WIDTH, HEIGHT = 1920, 1080
-UDP_IP = "127.0.0.1"
-UDP_PORT = 5052
-SPEED_THRESHOLD = 65
-COOLDOWN_TIME = 0.5
+# 2. Setup Options
+BaseOptions = mp.tasks.BaseOptions
+HandLandmarker = mp.tasks.vision.HandLandmarker
+HandLandmarkerOptions = mp.tasks.vision.HandLandmarkerOptions
+VisionRunningMode = mp.tasks.vision.RunningMode
 
-#NETWORK
-sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+options = HandLandmarkerOptions(
+    base_options=BaseOptions(model_asset_path='hand_landmarker.task'),
+    running_mode=VisionRunningMode.LIVE_STREAM,
+    result_callback=print_result)
 
-#CAMERA
-cap = cv2.VideoCapture(0)
-cap.set(3, WIDTH)
-cap.set(4, HEIGHT)
-detector = HandDetector(maxHands=1, detectionCon=0.8)
+# 3. Initialize and use the Landmarker
+with HandLandmarker.create_from_options(options) as landmarker:
+    cap = cv2.VideoCapture(0)
+    while cap.isOpened():
+        success, frame = cap.read()
+        if not success: break
+        
+        mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=frame)
+        
+        # 5. Detect asynchronously
+        frame_timestamp_ms = int(time.time() * 1000)
+        landmarker.detect_async(mp_image, frame_timestamp_ms)
+        # Display results if needed (using cv2)
+        cv2.imshow('Hand Landmarker', frame)
+        if cv2.waitKey(1) & 0xFF == 27: # ESC to exit
+            break
+    cap.release()
+    cv2.destroyAllWindows()
 
-prev_pos = None
-last_shot = 0
 
-print("Vision Engine Started");
-
-while True:
-    success, img = cap.read()
-    if not success: break
-
-    img = cv2.flip(img, 1)
-    hands, img = detector.findHands(img, draw=True)
-
-    curr_time = time.time()
-    data_string = ""
-
-    if hands:
+''' if hands:
         #Landmark(Index finger)
         lmList = hands[0]['lmList']
         curr_pos = np.array(lmList[8][0], lmList[8][1])
@@ -63,10 +72,6 @@ while True:
             cv2.putText(img, "READY", (50,50), cv2.FONT_HERSHEY_SIMPLEX, 1, (0,255,0), 2)
         else:
             cv2.putText(img, "RELOADING", (50,50), cv2.FONT_HERSHEY_SIMPLEX, 1, (0,0,255), 2)
+'''
 
-        cv2.imshow("Vision Engine (Sender)", img)
-        if cv2.waitKey(1) & 0xFF == ord('q'):
-            break
 
-cap.release()
-cv2.destroyAllWindows()
