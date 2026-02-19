@@ -2,14 +2,23 @@ import mediapipe as mp
 import cv2
 import time
 import math
+import socket
+
+sock = socket.socket(socket.AF_INET, socket.DGRAM)
+server_addr = ("127.0.0.1", 5055)
 
 # 1. Define the callback function (already referenced in your options)
 def print_result(result: mp.tasks.vision.HandLandmarkerResult, output_image: mp.Image, timestamp_ms: int):
+    touch = 0
     if result.hand_world_landmarks:
         for hand_world_landmarks in result.hand_world_landmarks:
             # 1. Get coordinates for Thumb Tip (4) and Index Tip (8)
             thumb_tip = hand_world_landmarks[4]
             index_tip = hand_world_landmarks[8]
+
+            h, w, c = frame.shape
+            cx, cy = int(index_tip.x * w), int(index_tip.y*h)
+            print(f"x={cx}, y={cy}")
 
             # 2. Calculate Euclidean Distance: sqrt((x2-x1)^2 + (y2-y1)^2 + (z2-z1)^2)
             distance = math.sqrt(
@@ -24,6 +33,7 @@ def print_result(result: mp.tasks.vision.HandLandmarkerResult, output_image: mp.
 
             if distance < threshold:
                 print(f"TOUCH DETECTED! Distance: {distance:.4f}m")
+                
             else:
                 print(f"No touch. Distance: {distance:.4f}m")
 
@@ -36,14 +46,17 @@ VisionRunningMode = mp.tasks.vision.RunningMode
 
 options = HandLandmarkerOptions(
     base_options=BaseOptions(model_asset_path='hand_landmarker.task'),
+ min_tracking_confidence=0.3,
     running_mode=VisionRunningMode.LIVE_STREAM,
     result_callback=print_result)
 
 # 3. Initialize and use the Landmarker
 with HandLandmarker.create_from_options(options) as landmarker:
+
     cap = cv2.VideoCapture(0)
     while cap.isOpened():
         success, frame = cap.read()
+        cv2.flip(frame, 0)
         if not success: break
         
         mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=frame)
