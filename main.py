@@ -4,7 +4,7 @@ import time
 import math
 import socket
 
-sock = socket.socket(socket.AF_INET, socket.DGRAM)
+sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 server_addr = ("127.0.0.1", 5055)
 
 # 1. Define the callback function (already referenced in your options)
@@ -12,15 +12,12 @@ def print_result(result: mp.tasks.vision.HandLandmarkerResult, output_image: mp.
     touch = 0
     if result.hand_world_landmarks:
         for hand_world_landmarks in result.hand_world_landmarks:
-            # 1. Get coordinates for Thumb Tip (4) and Index Tip (8)
             thumb_tip = hand_world_landmarks[4]
             index_tip = hand_world_landmarks[8]
 
             h, w, c = frame.shape
             cx, cy = int(index_tip.x * w), int(index_tip.y*h)
-            print(f"x={cx}, y={cy}")
-
-            # 2. Calculate Euclidean Distance: sqrt((x2-x1)^2 + (y2-y1)^2 + (z2-z1)^2)
+            
             distance = math.sqrt(
                 (index_tip.x - thumb_tip.x)**2 +
                 (index_tip.y - thumb_tip.y)**2 +
@@ -32,10 +29,13 @@ def print_result(result: mp.tasks.vision.HandLandmarkerResult, output_image: mp.
             threshold = 0.07 
 
             if distance < threshold:
-                print(f"TOUCH DETECTED! Distance: {distance:.4f}m")
-                
+                touch = 1
+                print(f"TOUCH DETECTED! Distance: {distance:.4f}m")                
             else:
+                touch = 0
                 print(f"No touch. Distance: {distance:.4f}m")
+            coords = f"{cx},{cy},{touch}"
+            sock.sendto(coords.encode(), server_addr);
 
 
 # 2. Setup Options
@@ -56,7 +56,7 @@ with HandLandmarker.create_from_options(options) as landmarker:
     cap = cv2.VideoCapture(0)
     while cap.isOpened():
         success, frame = cap.read()
-        cv2.flip(frame, 0)
+        cv2.flip(frame, 1)
         if not success: break
         
         mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=frame)
